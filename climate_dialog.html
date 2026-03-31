@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Climate Dialog – Audio Player</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --journalist: #58a6ff;
+    --harvey: #3fb950;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #f78166;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Source Serif 4', Georgia, serif;
+    min-height: 100vh;
+    padding: 2rem 1rem 4rem;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+  }
+
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    letter-spacing: 0.02em;
+    color: var(--text);
+  }
+
+  header p {
+    margin-top: 0.4rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-style: italic;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 1.5rem;
+    justify-content: center;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+  }
+  .legend span {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 0.8rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 2.5rem;
+  }
+
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 6px;
+    padding: 0.55rem 1.2rem;
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  button:hover { opacity: 0.85; transform: translateY(-1px); }
+  button:active { transform: translateY(0); }
+
+  #btn-play  { background: var(--journalist); color: #000; }
+  #btn-pause { background: var(--accent); color: #000; }
+  #btn-stop  { background: var(--border); color: var(--text); }
+
+  .speed-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+  #speed-range { accent-color: var(--journalist); width: 90px; }
+
+  /* Progress bar */
+  .progress-bar-wrap {
+    max-width: 700px;
+    margin: 0 auto 2rem;
+    background: var(--border);
+    height: 4px;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  #progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--journalist), var(--harvey));
+    transition: width 0.3s linear;
+  }
+
+  /* Dialog lines */
+  .dialog {
+    max-width: 700px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+
+  .line {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    transition: border-color 0.3s, box-shadow 0.3s, opacity 0.3s;
+    opacity: 0.55;
+  }
+
+  .line.active {
+    opacity: 1;
+    box-shadow: 0 0 0 2px var(--active-color, var(--journalist));
+    border-color: var(--active-color, var(--journalist));
+  }
+
+  .line.done { opacity: 0.75; }
+
+  .line[data-speaker="journalist"] { --active-color: var(--journalist); }
+  .line[data-speaker="harvey"]     { --active-color: var(--harvey); }
+
+  .speaker-tag {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 0.35rem;
+  }
+  .line[data-speaker="journalist"] .speaker-tag { color: var(--journalist); }
+  .line[data-speaker="harvey"]     .speaker-tag { color: var(--harvey); }
+
+  .line-text { font-size: 0.97rem; line-height: 1.7; }
+
+  /* No speech support warning */
+  #no-speech {
+    display: none;
+    text-align: center;
+    color: var(--accent);
+    margin-bottom: 1.5rem;
+    font-style: italic;
+    font-size: 0.9rem;
+  }
+
+  footer {
+    text-align: center;
+    margin-top: 3rem;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Listening Script</h1>
+  <p>A conversation about climate change — Mr. Watters &amp; Mr. Harvey</p>
+</header>
+
+<div class="legend">
+  <span><span class="dot" style="background:var(--journalist)"></span> Journalist (Mr. Watters)</span>
+  <span><span class="dot" style="background:var(--harvey)"></span> Mr. Harvey</span>
+</div>
+
+<p id="no-speech">⚠️ Your browser doesn't support speech synthesis. You can still read along below.</p>
+
+<div class="controls">
+  <button id="btn-play">▶ Play All</button>
+  <button id="btn-pause">⏸ Pause</button>
+  <button id="btn-stop">⏹ Stop</button>
+  <div class="speed-wrap">
+    <label for="speed-range">Speed:</label>
+    <input type="range" id="speed-range" min="0.6" max="1.6" step="0.1" value="0.95">
+    <span id="speed-label">0.95×</span>
+  </div>
+</div>
+
+<div class="progress-bar-wrap"><div id="progress-bar"></div></div>
+
+<div class="dialog" id="dialog"></div>
+
+<footer>Written by the teacher &nbsp;·&nbsp; Powered by Web Speech API</footer>
+
+<script>
+const lines = [
+  { speaker: "journalist", label: "Journalist",
+    text: "Cheers, everyone. This is Mr. Watters and I am glad to welcome you again to another episode about Nature. Today, we are pleased to welcome Mr. Harvey, a climate specialist, to discuss issues related to climate. As you know, we are in winter, but weather is quite hot and it hasn't rained for a long time." },
+  { speaker: "harvey", label: "Mr. Harvey",
+    text: "Thank you for the invitation, Mr. Watters, I am pleased to be here too. Indeed, in recent years we started to notice a change of climate, especially in areas like North Africa that are known for their Mediterranean climate. Sadly, these countries are witnessing a dry weather with an increased temperature even in autumn and winter." },
+  { speaker: "journalist", label: "Journalist",
+    text: "Exactly! What are the reasons for this climate change in recent years?" },
+  { speaker: "harvey", label: "Mr. Harvey",
+    text: "Climate change is the result of global warming. Global warming is a phenomenon by which the earth's temperature rises due to the increased number of greenhouse gases. Global warming happens because of the burning of fossil fuels, cutting down trees and the overconsumption of natural resources. It has many bad consequences, like climate change, deforestation, droughts, floods, human health problems and damage in the ecosystem." },
+  { speaker: "journalist", label: "Journalist",
+    text: "It seems to me that it is very serious and dangerous. Is it too late to fix things, Mr. Harvey?" },
+  { speaker: "harvey", label: "Mr. Harvey",
+    text: "I think there is a chance to fix things if we act quickly. We need to reduce our use of non-renewable energies like petrol and gas, and turn into renewable, eco-friendly energies like wind power and hydroelectric power. Also, we need to stop all types of pollution and encourage afforestation to decrease CO2 in the earth atmosphere and help the eco-system improve." },
+  { speaker: "journalist", label: "Journalist",
+    text: "Would you please tell us more about the major causes and consequences of pollution?" },
+  { speaker: "harvey", label: "Mr. Harvey",
+    text: "Pollution happens because of throwing waste in water resources and releasing fumes from cars and factories into the air. It results in animals' extinction, deforestation and health problems, so we need to stop it." }
+];
+
+// Build DOM
+const dialogEl = document.getElementById('dialog');
+lines.forEach((l, i) => {
+  const div = document.createElement('div');
+  div.className = 'line';
+  div.dataset.speaker = l.speaker;
+  div.dataset.index = i;
+  div.innerHTML = `<div class="speaker-tag">${l.label}</div><div class="line-text">${l.text}</div>`;
+  dialogEl.appendChild(div);
+});
+
+const lineEls = document.querySelectorAll('.line');
+const progressBar = document.getElementById('progress-bar');
+const speedRange  = document.getElementById('speed-range');
+const speedLabel  = document.getElementById('speed-label');
+
+speedRange.addEventListener('input', () => {
+  speedLabel.textContent = parseFloat(speedRange.value).toFixed(2) + '×';
+});
+
+// Speech
+const synth = window.speechSynthesis;
+if (!synth) document.getElementById('no-speech').style.display = 'block';
+
+let currentIdx = 0;
+let playing = false;
+let paused  = false;
+
+function getVoices() {
+  return new Promise(res => {
+    let v = synth.getVoices();
+    if (v.length) { res(v); return; }
+    synth.onvoiceschanged = () => res(synth.getVoices());
+  });
+}
+
+async function speakLine(idx) {
+  if (idx >= lines.length) { stopAll(); return; }
+
+  const voices = await getVoices();
+  // Try to pick different voices for each speaker
+  const enVoices = voices.filter(v => v.lang.startsWith('en'));
+  const journalistVoice = enVoices.find(v => /female|woman|zira|samantha|karen|victoria/i.test(v.name))
+                       || enVoices[0] || voices[0];
+  const harveyVoice     = enVoices.find(v => /male|man|david|daniel|alex|google uk/i.test(v.name) && v !== journalistVoice)
+                       || enVoices[1] || enVoices[0] || voices[0];
+
+  setActive(idx);
+
+  const utter = new SpeechSynthesisUtterance(lines[idx].text);
+  utter.rate   = parseFloat(speedRange.value);
+  utter.pitch  = lines[idx].speaker === 'journalist' ? 1.1 : 0.9;
+  utter.voice  = lines[idx].speaker === 'journalist' ? journalistVoice : harveyVoice;
+
+  utter.onend = () => {
+    lineEls[idx].classList.remove('active');
+    lineEls[idx].classList.add('done');
+    if (playing && !paused) {
+      currentIdx = idx + 1;
+      speakLine(currentIdx);
+    }
+  };
+
+  synth.speak(utter);
+}
+
+function setActive(idx) {
+  lineEls.forEach(el => el.classList.remove('active'));
+  if (idx < lineEls.length) {
+    lineEls[idx].classList.add('active');
+    lineEls[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  progressBar.style.width = (idx / lines.length * 100) + '%';
+}
+
+function stopAll() {
+  synth.cancel();
+  playing = false; paused = false;
+  lineEls.forEach(el => { el.classList.remove('active', 'done'); });
+  currentIdx = 0;
+  progressBar.style.width = '0%';
+}
+
+document.getElementById('btn-play').addEventListener('click', () => {
+  if (paused) {
+    paused = false; playing = true;
+    synth.resume();
+    return;
+  }
+  stopAll();
+  playing = true;
+  currentIdx = 0;
+  speakLine(currentIdx);
+});
+
+document.getElementById('btn-pause').addEventListener('click', () => {
+  if (!playing) return;
+  if (!paused) { synth.pause(); paused = true; }
+  else         { synth.resume(); paused = false; }
+});
+
+document.getElementById('btn-stop').addEventListener('click', stopAll);
+
+// Click a line to jump to it
+lineEls.forEach((el, i) => {
+  el.addEventListener('click', () => {
+    stopAll();
+    playing = true;
+    currentIdx = i;
+    speakLine(i);
+  });
+});
+</script>
+</body>
+</html>
